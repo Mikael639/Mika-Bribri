@@ -71,3 +71,8 @@ html .tree .star { fill: #F8CF6A; stroke: #FFF2C4; }
 html :is(.hero__title, .head__title, .page-title, .sheet__title, .section-title, .wait__title, .gate__q) { line-height: 1.85 !important; padding-bottom: .08em; }
 html :is(.reveal__text, .letter p) { line-height: 2.25 !important; }
 html .hero.is-video .hero__title { line-height: 1.7 !important; margin-bottom: 2px; }
+
+/* téléphone : la grande image de Notre histoire reste lumineuse, le voile ne couvre que le bas */
+@media (max-aspect-ratio: 1/1) {
+  html:not(:has(.theme-nuit)) .banner::after { background: linear-gradient(0deg, #4A2547 2%, rgba(74,37,71,.6) 18%, transparent 40%); }
+}

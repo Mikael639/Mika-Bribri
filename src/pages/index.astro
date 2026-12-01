@@ -323,6 +323,11 @@ const donnees = JSON.stringify({ occasions: occ, debutRelation, porte, actus, hi
 
     /* la scène vidéo : titre centré en haut (dans le ciel), la scène en dessous */
     .hero__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+    /* tablette en hauteur : la vidéo verticale garde le couple dans le cadre */
+    @media (min-width: 600px) and (max-aspect-ratio: 1/1) {
+      .hero.is-video { min-height: min(150vw, 92vh); }
+      .hero__video { object-position: center 58%; }
+    }
     .hero.is-video { align-items: flex-start; justify-content: center; text-align: center; padding-top: clamp(64px, 8vh, 84px); }
     /* le titre reste dans le ciel, au-dessus de vous, même quand la caméra se rapproche à la fin */
     .hero.is-video .hero__title { font-size: clamp(30px, 6vw, 48px); line-height: 1.3; margin-top: 2px; }

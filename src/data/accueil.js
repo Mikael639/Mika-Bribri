@@ -13,7 +13,7 @@ export const scenes = {
     portrait: "/accueil/hiver-9x16.mp4",
     image: "/accueil/hiver.jpg",
     imagePortrait: "/accueil/hiver-9x16.jpg",
-    retrouvailles: 6,
+    retrouvailles: 6.5,
   },
 };
 

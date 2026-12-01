@@ -3,6 +3,9 @@ import Base from "../layouts/Base.astro";
 import Decor from "../components/Decor.astro";
 import Barre from "../components/Barre.astro";
 import { chapitres } from "../data/chapitres.js";
+import fs from "node:fs";
+// version verticale pour le téléphone, utilisée dès que le fichier existe
+const portrait = fs.existsSync("public/affiches/distance-portrait.webp");
 const fmt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 ---
 <Base titre="Notre histoire" description="Notre histoire, chapitre par chapitre.">
@@ -10,7 +13,10 @@ const fmt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { day:
   <Barre actif="histoire" />
   <!-- la grande image : nos deux villes reliées par un fil rose et vert -->
   <header class="banner">
-    <img src="/affiches/distance-1280.webp" alt="">
+    <picture>
+      {portrait && <source media="(max-aspect-ratio: 1/1)" srcset="/affiches/distance-portrait.webp">}
+      <img src="/affiches/distance-1280.webp" alt="">
+    </picture>
     <div class="banner__txt">
       <h1 class="page-title">Notre histoire</h1>
       <p class="page-lead">Entre le Mali et la France, chapitre par chapitre.</p>
@@ -53,6 +59,8 @@ const fmt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { day:
     html { scroll-behavior: smooth; }
     .banner { position: relative; height: clamp(300px, 62vh, 580px); overflow: hidden; display: flex; align-items: flex-end; justify-content: center; text-align: center; }
     .banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; }
+    /* téléphone : l'image verticale est montrée presque entière */
+    @media (max-aspect-ratio: 1/1) { .banner { height: auto; aspect-ratio: 4 / 5; } .banner img { object-position: center top; } }
     .banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #4A2547 3%, rgba(40,18,48,.3) 55%, rgba(30,12,40,.35)); }
     .banner__txt { position: relative; z-index: 1; padding: 0 18px 18px; }
     .page-title { margin: 0; font-family: var(--hand); font-weight: 400; font-size: clamp(32px, 8vw, 54px); }

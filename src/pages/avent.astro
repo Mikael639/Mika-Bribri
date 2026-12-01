@@ -13,9 +13,18 @@ const places = [
 ];
 // quel jour va à quel emplacement (mélangé pour que le sapin se remplisse partout)
 const ordre = [12, 6, 17, 2, 9, 20, 14, 4, 22, 11, 7, 18, 1, 15, 23, 5, 10, 19, 3, 13, 21, 8, 16];
-const couleurs = ["#FF7EB6", "#3DDC97", "#F2C46D", "#B8A4F0"];
-// 5 sortes de décorations : boule en crochet, perle, breloque cœur, flocon, nœud
-const deco = ordre.map((jour, i) => ({ jour, x: places[i][0], y: places[i][1], sorte: jour % 5, c: couleurs[jour % 4] }));
+// les 24 décorations peintes (public/avent/deco/NN.webp) : chaque jour a la sienne
+import fs from "node:fs";
+const tailles = JSON.parse(fs.readFileSync("public/avent/deco/tailles.json", "utf8"));
+const TAILLE = 32; // taille d'une décoration sur le sapin (unités du dessin)
+const TAILLE_ETOILE = 54; // la grande étoile du 24
+const img = (jour, max) => {
+  const t = tailles[jour], k = max / Math.max(t.w, t.h);
+  const w = +(t.w * k).toFixed(2), h = +(t.h * k).toFixed(2);
+  return { src: "/avent/deco/" + String(jour).padStart(2, "0") + ".webp", w, h };
+};
+const deco = ordre.map((jour, i) => ({ jour, x: places[i][0], y: places[i][1], ...img(jour, TAILLE), delai: ((jour * 37) % 50) / 10 }));
+const etoile = img(24, TAILLE_ETOILE);
 ---
 <Base titre="Le calendrier de l'Avent" description="Chaque jour, une décoration pour notre sapin, jusqu'à Noël.">
   <Decor />
@@ -39,16 +48,11 @@ const deco = ordre.map((jour, i) => ({ jour, x: places[i][0], y: places[i][1], s
 
         <!-- les 23 décorations -->
         {deco.map((d) => (
-          <g class="orn" data-jour={d.jour} data-x={d.x} data-y={d.y} style={`--c:${d.c}`} tabindex="0" role="button" aria-label={`Case du ${d.jour} décembre`}>
-            <circle class="orn__hit" r="15"/>
+          <g class="orn" data-jour={d.jour} data-x={d.x} data-y={d.y} tabindex="0" role="button" aria-label={`Case du ${d.jour} décembre`}>
+            <circle class="orn__hit" r="17"/>
             <g class="orn__slot"><circle r="10"/><text y="4">{d.jour}</text></g>
-            <g class="orn__deco">
-              <line class="orn__hang" x1="0" y1="-16" x2="0" y2="-9"/>
-              {d.sorte === 0 && <g><circle r="10" class="fill"/><circle r="6.5" class="stitch"/><path class="stitch" d="M-10 0 H10 M0 -10 V10"/></g>}
-              {d.sorte === 1 && <g><circle r="8" class="fill"/><circle cx="-2.6" cy="-2.6" r="2.4" class="shine"/></g>}
-              {d.sorte === 2 && <g><path class="fill" d="M0 9 C0 9 -10 2 -10 -3 C-10 -7 -7 -9 -4.5 -9 C-2.5 -9 -1 -8 0 -6 C1 -8 2.5 -9 4.5 -9 C7 -9 10 -7 10 -3 C10 2 0 9 0 9Z"/><circle cx="-4" cy="-4" r="1.6" class="shine"/></g>}
-              {d.sorte === 3 && <g class="flake"><path d="M0 -10 V10 M-8.7 -5 L8.7 5 M-8.7 5 L8.7 -5 M-2.5 -7.5 L0 -5 L2.5 -7.5 M-2.5 7.5 L0 5 L2.5 7.5"/></g>}
-              {d.sorte === 4 && <g><path class="fill" d="M0 0 L-10 -6 L-10 6 Z M0 0 L10 -6 L10 6 Z"/><circle r="2.6" class="fill"/><path class="fill" d="M-1.5 1 L-5 10 L-2 9 Z M1.5 1 L5 10 L2 9 Z"/></g>}
+            <g class="orn__deco" style={`--delai:${d.delai}s`}>
+              <image href={d.src} x={-d.w / 2} y={-d.h / 2} width={d.w} height={d.h}/>
             </g>
           </g>
         ))}
@@ -56,9 +60,9 @@ const deco = ordre.map((jour, i) => ({ jour, x: places[i][0], y: places[i][1], s
         <!-- le 24 : l'étoile -->
         <g class="orn orn--star" data-jour="24" data-x="150" data-y="38" tabindex="0" role="button" aria-label="Case du 24 décembre">
           <circle class="orn__hit" r="20"/>
-          <circle class="star__glow" r="34" fill="url(#glowStar)"/>
+          <circle class="star__glow" r="46" fill="url(#glowStar)"/>
           <g class="orn__slot"><circle r="12"/><text y="4">24</text></g>
-          <path class="orn__deco star" d="M0 -18 L5.3 -6.3 L17.8 -5.6 L8.2 2.6 L11.2 14.8 L0 8.2 L-11.2 14.8 L-8.2 2.6 L-17.8 -5.6 L-5.3 -6.3 Z"/>
+          <g class="orn__deco star"><image href={etoile.src} x={-etoile.w / 2} y={-etoile.h / 2 + 6} width={etoile.w} height={etoile.h}/></g>
         </g>
       </svg>
     </div>
@@ -276,13 +280,14 @@ const deco = ordre.map((jour, i) => ({ jour, x: places[i][0], y: places[i][1], s
     .orn.is-shake { animation: wiggle .45s ease; transform-box: fill-box; }
     @keyframes wiggle { 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
 
-    .orn__hang { stroke: var(--gold); stroke-width: 1; }
-    .orn .fill { fill: var(--c); filter: drop-shadow(0 0 4px var(--c)); }
-    .orn .stitch { fill: none; stroke: rgba(255,255,255,.75); stroke-width: 1.1; stroke-dasharray: 1.6 1.6; }
-    .orn .shine { fill: rgba(255,255,255,.8); }
-    .orn .flake path { fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--c)); }
-
-    .star { fill: var(--gold); stroke: #FFE9A8; stroke-width: 1; filter: drop-shadow(0 0 8px var(--gold)); }
+    /* les décorations peintes : une petite ombre douce, et un léger balancement une fois accrochées */
+    .orn__deco image { filter: drop-shadow(0 1.2px 1.4px rgba(20, 40, 25, .45)); }
+    .orn.is-open .orn__deco { animation: balance 4.6s ease-in-out var(--delai, 0s) infinite alternate; transform-box: fill-box; transform-origin: 50% 0; }
+    .orn.is-new .orn__deco { animation: pop .8s cubic-bezier(.3,1.6,.5,1) both, balance 4.6s ease-in-out .8s infinite alternate; }
+    @keyframes balance { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
+    .orn--star.is-open .orn__deco { animation: none; }
+    .orn--star.is-new .orn__deco { animation: pop .8s cubic-bezier(.3,1.6,.5,1) both; }
+    .orn--star .orn__deco image { filter: drop-shadow(0 0 5px rgba(255, 220, 130, .8)); }
     .star__glow { opacity: 0; }
     .orn--star.is-open .star__glow { opacity: 1; animation: shine 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
     @keyframes shine { 50% { transform: scale(1.25); opacity: .6; } }
