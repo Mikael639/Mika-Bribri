@@ -1,0 +1,367 @@
+---
+// L'accueil façon plateforme de streaming : tête d'affiche, rangées de vignettes, fiches.
+import Base from "../layouts/Base.astro";
+import Decor from "../components/Decor.astro";
+import Barre from "../components/Barre.astro";
+import { occasions, debutRelation, porte } from "../data/occasions.js";
+import { actus, histoire } from "../data/actus.js";
+import { cases, annee } from "../data/avent.js";
+import { affiches, afficheDe } from "../data/affiches.js";
+import fs from "node:fs";
+import { scenes, titreAccueil, phraseAccueil } from "../data/accueil.js";
+// on ne garde, pour chaque saison, que les fichiers vidéo qui existent vraiment
+const existe = (p) => p && fs.existsSync("public" + p) ? p : null;
+const scenesDispo = Object.fromEntries(Object.entries(scenes).map(([k, s]) => [k, { ...s, large: existe(s.large), portrait: existe(s.portrait), image: existe(s.image), imagePortrait: existe(s.imagePortrait) }]).filter(([, s]) => s.large || s.portrait));
+// vidéo d'essai (?essai) pour tester le mécanisme avant d'avoir la vraie
+const essai = existe("/accueil/essai.mp4");
+// les vraies illustrations (public/affiches/<nom>-640.webp) passent avant les dessins
+const images = fs.existsSync("public/affiches") ? fs.readdirSync("public/affiches").filter((f) => f.endsWith("-640.webp")).map((f) => f.replace("-640.webp", "")) : [];
+// chaque occasion reçoit son affiche dessinée (si elle n'a pas de photo)
+const occ = occasions.map((o) => ({ ...o, poster: o.poster || afficheDe(o.id) }));
+const donnees = JSON.stringify({ occasions: occ, debutRelation, porte, actus, histoire, avent: cases.map((c) => ({ jour: c.jour, ref: c.ref })), annee, affiches, images, scenes: scenesDispo, essai, titreAccueil, phraseAccueil });
+---
+<Base titre="Notre coin" description="Ma princesse, ici c'est notre coin à nous deux.">
+  <Decor />
+
+  <!-- ======== LA PORTE (question secrète, une seule fois) ======== -->
+  <section class="who" id="who" hidden>
+    <p class="who__logo">Notre coin</p>
+    <span class="who__pic" aria-hidden="true">🦋</span>
+    <form class="gate" id="gate" autocomplete="off">
+      <label class="gate__q" for="gateAnswer">{porte.question}</label>
+      <input id="gateAnswer" type="text" placeholder="Ta réponse" autocapitalize="off" spellcheck="false">
+      <button class="btn btn--play" type="submit">Entrer</button>
+      <p class="gate__msg" id="gateMsg" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <!-- ======== LA PLATEFORME ======== -->
+  <div class="app" id="app" hidden>
+    <Barre actif="accueil" />
+
+    <section class="hero" id="hero">
+      <div class="hero__art" id="heroArt" aria-hidden="true"></div>
+      <div class="hero__body">
+        <p class="hero__kicker" id="heroKicker"></p>
+        <h1 class="hero__title" id="heroTitle"></h1>
+        <p class="hero__meta" id="heroMeta"></p>
+        <p class="hero__text" id="heroText"></p>
+        <div class="count" id="heroCount" hidden></div>
+        <div class="hero__btns">
+          <a class="btn btn--play" id="heroPlay" hidden>▶ Regarder</a>
+          <button class="btn btn--info" id="heroInfo" type="button">ⓘ Plus d'infos</button>
+        </div>
+      </div>
+    </section>
+
+    <main class="rows" id="rows"></main>
+
+    <footer class="foot">
+      <p class="foot__bm">M'bi fè kosèbè</p>
+    </footer>
+  </div>
+
+  <!-- ======== LA FICHE ======== -->
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet__card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <button class="sheet__close" id="sheetClose" type="button" aria-label="Fermer">×</button>
+      <div class="sheet__art" id="sheetArt"></div>
+      <div class="sheet__body">
+        <h2 class="sheet__title" id="sheetTitle"></h2>
+        <p class="sheet__meta" id="sheetMeta"></p>
+        <p class="sheet__text" id="sheetText"></p>
+        <a class="btn btn--play" id="sheetPlay" hidden>▶ Regarder</a>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" id="data" set:html={donnees}></script>
+
+  <script>
+    const D = JSON.parse(document.getElementById("data").textContent);
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const DAY = 86400000;
+    // ?le=2026-12-03 pour simuler une date
+    const NOW = params.get("le") ? new Date(params.get("le") + "T12:00:00Z").getTime() : Date.now();
+    const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").toLowerCase().trim();
+    const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+    const fmt = (t, o = { day: "numeric", month: "long" }) => new Date(t).toLocaleDateString("fr-FR", { ...o, timeZone: "UTC" });
+    const enJours = (t) => { const d = Math.ceil((t - NOW) / DAY); return d <= 1 ? "Demain" : "Dans " + d + " jours"; };
+
+    // ---------- la porte ----------
+    function open() { $("who").hidden = true; $("app").hidden = false; scrollTo(0, 0); build(); }
+    $("gate").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const a = norm($("gateAnswer").value);
+      if (D.porte.reponses.some((r) => a.includes(r))) { store.set("notre-coin-ok", "1"); return open(); }
+      $("gateMsg").textContent = a ? "Presque… essaie encore." : "Écris ta réponse ici.";
+    });
+
+    // ---------- les contenus ----------
+    const occ = D.occasions.map((o) => {
+      const t = new Date(o.date).getTime();
+      const f = o.fin ? new Date(o.fin).getTime() : t + DAY * 3;
+      // avenir : pas encore commencé · encours : sa période (même si la carte n'est pas encore prête) · passe : terminé
+      const etat = t > NOW ? "avenir" : NOW < f ? "encours" : "passe";
+      return { ...o, t, f, etat };
+    });
+    const avTotal = D.avent.length;
+    const avStart = Date.UTC(D.annee, 11, 1);
+    const avOuverts = NOW < avStart ? 0 : NOW >= Date.UTC(D.annee, 11, 25) ? 24 : new Date(NOW).getUTCDate();
+
+    // les 24 cadrages choisis dans l'image de l'Avent (centre du zoom, en % : gauche→droite, haut→bas)
+    // le sapin (pointe, branches), les chalets de gauche et de droite, le village
+    // [image 1 à 6, centre gauche→droite %, centre haut→bas %, zoom]
+    const EP_ZOOM = [
+      [1,50,50,1], [2,50,55,1], [3,50,45,1], [4,50,50,1], [5,50,50,1], [6,50,50,1],
+      [1,10,66,2], [2,18,60,1.8], [3,50,35,1.7], [4,82,60,1.8], [5,50,40,1.6], [6,15,55,1.9],
+      [1,50,10,2], [2,82,60,1.8], [3,10,65,1.8], [4,18,60,1.8], [5,15,60,1.8], [6,85,55,1.9],
+      [1,90,66,2], [2,50,30,1.6], [3,90,65,1.8], [4,50,30,1.7], [5,85,60,1.8], [6,50,30,1.6]];
+
+    // les visuels sans photo : un dégradé et une grande icône
+    function art(o, big) {
+      // un épisode de l'Avent : un morceau différent de l'image de l'Avent, avec son numéro
+      if (o.ep && D.images.includes("avent")) { const z = EP_ZOOM[(o.ep - 1) % EP_ZOOM.length]; return '<img class="illu ep-img" src="/avent/vignettes/v' + z[0] + '.webp" alt="" loading="lazy" style="transform:scale(' + z[3] + ');transform-origin:' + z[1] + "% " + z[2] + '%">' + '<span class="ep-num">' + o.ep + (o.ep === 24 ? " ⭐" : "") + "</span>"; }
+      if (o.affiche) return '<img src="' + o.affiche + '" alt="" loading="lazy">';
+      if (o.poster && D.images.includes(o.poster)) return '<img class="illu" src="/affiches/' + o.poster + (big ? "-1280" : "-640") + '.webp" alt="" loading="lazy">';
+      if (o.poster && D.affiches[o.poster]) return '<span class="poster">' + D.affiches[o.poster] + "</span>";
+      return '<span class="art art--' + (big ? "big" : "small") + '" style="--a:' + (o.accent || "#FF7EB6") + '"><span>' + (o.icone || "✦") + "</span></span>";
+    }
+
+    let current = [];
+    function tile(item, i) {
+      current.push(item);
+      const badge = item.badge ? '<span class="tile__badge' + (item.lock ? " is-lock" : "") + '">' + item.badge + "</span>" : "";
+      return '<button class="tile" type="button" data-i="' + (current.length - 1) + '" style="--a:' + (item.accent || "#FF7EB6") + '">' +
+        '<span class="tile__art">' + art(item, false) + badge + (item.lock ? '<span class="tile__lock" aria-hidden="true">🔒</span>' : "") + "</span>" +
+        '<span class="tile__title">' + esc(item.titre) + '</span><span class="tile__sub">' + esc(item.ligne || "") + "</span></button>";
+    }
+    function row(titre, items) {
+      if (!items.length) return "";
+      return '<section class="row"><h2 class="row__title">' + titre + '</h2><div class="row__track">' + items.map(tile).join("") + "</div></section>";
+    }
+
+    function build() {
+
+      // la tête d'affiche : ce qui est en cours, sinon la prochaine surprise
+      const star = occ.find((o) => o.etat === "encours") || occ.find((o) => o.etat === "avenir") || occ[0];
+      const prete = star.etat !== "avenir" && star.pret;
+      $("heroKicker").textContent = star.etat === "encours" ? (prete ? "À l'affiche dans notre coin" : "En ce moment") : "Bientôt dans notre coin";
+      const isAvent = star.id.startsWith("avent");
+      $("heroTitle").textContent = isAvent ? "Notre sapin de l'Avent" : star.titre;
+      $("heroMeta").innerHTML = isAvent
+        ? '<span class="tag">Série</span> 24 épisodes · ' + (avOuverts ? "Épisode " + avOuverts + " disponible" : "Premier épisode le 1er décembre")
+        : '<span class="tag">' + (star.etat === "avenir" ? "Bientôt" : "Spécial") + "</span> " + fmt(star.t, { day: "numeric", month: "long", year: "numeric" });
+      $("heroText").textContent = isAvent ? "Chaque jour, une décoration à accrocher sur notre sapin : un verset, un mot de moi, et parfois une surprise." : star.sousTitre;
+      // pendant sa période, une fête peut avoir une image de tête d'affiche à part (ex. Noël : noel-sapin)
+      const heroImg = star.etat === "encours" && star.heroImage && D.images.includes(star.heroImage) ? star.heroImage : null;
+      $("heroArt").innerHTML = heroImg ? '<img class="illu" src="/affiches/' + heroImg + '-1280.webp" alt="">' : star.affiche ? '<img src="' + star.affiche + '" alt="">' : star.poster && D.images.includes(star.poster) ? '<img class="illu" src="/affiches/' + star.poster + '-1280.webp" alt="">' : star.poster && D.affiches[star.poster] ? '<span class="poster">' + D.affiches[star.poster] + "</span>" :'<span class="hero__icon" style="--a:' + star.accent + '">' + (isAvent ? "🎄" : star.icone) + "</span>";
+      const play = $("heroPlay");
+      if (prete) { play.hidden = false; play.href = star.href; play.textContent = isAvent ? "▶ Épisode du jour" : "▶ Regarder"; }
+      $("heroInfo").onclick = () => sheet({ ...star, ligne: "" });
+      if (star.etat === "avenir") startCount(star.t);
+
+      // la scène vidéo de la saison (« on se retrouve ») remplace l'image, si elle existe
+      const sc = params.has("essai") && D.essai ? { large: D.essai, portrait: D.essai, retrouvailles: 4 } : D.scenes[document.documentElement.dataset.saison];
+      if (sc) sceneVideo(sc);
+
+      // les rangées
+      current = [];
+      const avent = occ.find((o) => o.id.startsWith("avent"));
+      const episodes = D.avent.map((c) => {
+        const t = avStart + (c.jour - 1) * DAY;
+        const ok = c.jour <= avOuverts;
+        return { ep: c.jour, titre: "Épisode " + c.jour, ligne: ok ? c.ref : fmt(t), icone: '<em class="ep">' + c.jour + "</em>" + (c.jour === 24 ? "⭐" : "🎄"), accent: c.jour === 24 ? "#F2C46D" : "#3DDC97",
+          badge: ok ? (c.jour === avOuverts ? "Nouveau" : "") : "", lock: !ok, href: ok ? "/avent/" : null, t,
+          sousTitre: ok ? "Une décoration pour notre sapin, un verset et un mot de moi." : "Disponible le " + fmt(t) + ", à minuit chez toi." };
+      });
+      // les épisodes disponibles d'abord (le plus récent en premier), puis ceux à venir
+      const dispo = episodes.filter((e) => !e.lock).reverse(), bientot = episodes.filter((e) => e.lock);
+
+      // à venir : pas encore commencé, ou commencé mais la carte n'est pas encore prête
+      const avenir = occ.filter((o) => o !== avent && (o.etat === "avenir" || !o.pret)).map((o) => ({ ...o, ligne: o.sousTitre, badge: o.etat === "avenir" ? enJours(o.t) : "Bientôt", lock: true }));
+      const revoir = occ.filter((o) => o.etat === "passe" && o.pret).map((o) => ({ ...o, ligne: fmt(o.t, { day: "numeric", month: "long", year: "numeric" }) }));
+      const histoire = D.histoire.map((h) => ({ poster: h.poster, titre: h.titre, ligne: fmt(new Date(h.date + "T12:00:00Z").getTime(), { day: "numeric", month: "long", year: "numeric" }), sousTitre: h.texte, icone: h.icone, affiche: h.affiche, href: h.lien, accent: "#F2C46D" }));
+      const news = D.actus.filter((a) => new Date(a.date).getTime() <= NOW && (!a.jusqua || NOW < new Date(a.jusqua).getTime()))
+        .map((a) => ({ titre: a.titre, ligne: fmt(new Date(a.date).getTime()), sousTitre: a.texte, icone: "📰", href: a.lien, accent: "#F2C46D", badge: "Nouveau" }));
+
+      $("rows").innerHTML =
+        row("Notre sapin de l'Avent · Saison 1", dispo.concat(bientot)) +
+        row("À venir", avenir) +
+        row("Nouveautés", news) +
+        row("À revoir", revoir) +
+        row("Notre histoire", histoire);
+      document.querySelectorAll(".tile").forEach((b) => b.addEventListener("click", () => sheet(current[+b.dataset.i])));
+    }
+
+    // ---------- la scène vidéo ----------
+    // la vidéo joue une fois ; le titre apparaît quand ils se rejoignent, puis on reste sur la dernière image
+    function sceneVideo(sc) {
+      $("hero").classList.add("is-video");
+      const portrait = matchMedia("(max-aspect-ratio: 1/1)").matches;
+      const src = (portrait ? sc.portrait : sc.large) || sc.large || sc.portrait;
+      $("heroArt").innerHTML = '<video class="hero__video" muted playsinline autoplay preload="auto"' + ((portrait && sc.imagePortrait) || sc.image ? ' poster="' + ((portrait && sc.imagePortrait) || sc.image) + '"' : "") + ' src="' + src + '"></video>';
+      const aLAffiche = $("heroTitle").textContent;
+      $("heroTitle").textContent = D.titreAccueil;
+      $("heroText").textContent = D.phraseAccueil;
+      $("heroMeta").innerHTML = '<span class="tag">À l\'affiche</span> ' + esc(aLAffiche);
+
+      const body = document.querySelector(".hero__body");
+      const reveal = () => body.classList.remove("is-waiting");
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      body.classList.add("is-waiting");
+      const v = $("heroArt").querySelector("video");
+      v.addEventListener("timeupdate", () => { if (v.currentTime >= sc.retrouvailles) reveal(); });
+      v.addEventListener("ended", reveal);
+      v.addEventListener("error", reveal);
+      setTimeout(reveal, (sc.retrouvailles + 4) * 1000); // au cas où la vidéo ne se lance pas
+      const p = v.play(); if (p) p.catch(reveal);
+    }
+
+    let timer = 0;
+    function startCount(t) {
+      const box = $("heroCount"); box.hidden = false;
+      const lbl = ["jours", "heures", "min", "sec"];
+      box.innerHTML = lbl.map((l) => '<div class="count__cell"><b>0</b><span>' + l + "</span></div>").join("");
+      const cells = box.querySelectorAll("b"), start = Date.now(), pad = (n) => String(n).padStart(2, "0");
+      clearInterval(timer);
+      const tick = () => {
+        const s = Math.max(0, Math.floor((t - (NOW + Date.now() - start)) / 1000));
+        [Math.floor(s / 86400), pad(Math.floor((s % 86400) / 3600)), pad(Math.floor((s % 3600) / 60)), pad(s % 60)].forEach((v, i) => (cells[i].textContent = v));
+      };
+      tick(); timer = setInterval(tick, 1000);
+    }
+
+    // ---------- la fiche ----------
+    function sheet(it) {
+      $("sheetArt").innerHTML = art(it, true);
+      $("sheetArt").style.setProperty("--a", it.accent || "#FF7EB6");
+      $("sheetTitle").textContent = it.titre;
+      $("sheetMeta").textContent = it.lock ? "🔒 " + (it.t ? enJours(it.t) + " · " + fmt(it.t) : "Bientôt") : (it.ligne || "");
+      $("sheetText").textContent = it.sousTitre || "";
+      const p = $("sheetPlay");
+      if (!it.lock && it.href) { p.hidden = false; p.href = it.href; } else p.hidden = true;
+      $("sheet").hidden = false;
+      requestAnimationFrame(() => $("sheet").classList.add("is-on"));
+    }
+    function hide() { $("sheet").classList.remove("is-on"); setTimeout(() => ($("sheet").hidden = true), 250); }
+    $("sheetClose").addEventListener("click", hide);
+    $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) hide(); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sheet").hidden) hide(); });
+
+    // ---------- démarrage ----------
+    // plus de question secrète : on entre directement
+    store.set("notre-coin-ok", "1"); $("app").hidden = false; build();
+  </script>
+
+  <style is:global>
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 0 22px; border: 0; border-radius: 8px; font: 700 15px var(--sans); text-decoration: none; cursor: pointer; }
+    .btn--play { background: #fff; color: #1E1838; }
+    .btn--play:hover { background: var(--rose); }
+    .btn--info { background: rgba(255,255,255,.18); color: #fff; backdrop-filter: blur(6px); }
+
+    /* Qui regarde ? */
+    .who { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 20px; text-align: center; }
+    .who__logo { position: absolute; top: 18px; left: 20px; margin: 0; font-family: var(--hand); font-size: 22px; line-height: 1.6; color: var(--neon); text-shadow: 0 0 14px rgba(61,220,151,.5); }
+    .who__pic { width: clamp(96px, 22vw, 130px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 14px; font-size: clamp(48px, 11vw, 66px); background: linear-gradient(140deg, #FF7EB6, #3DDC97); box-shadow: 0 0 40px -8px rgba(255,126,182,.6); }
+    .gate { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 340px; margin-top: 28px; }
+    .gate__q { font-family: var(--hand); font-size: clamp(18px, 5vw, 22px); line-height: 1.7; }
+    .gate input { min-height: 50px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.08); color: var(--ink); font: inherit; font-size: 17px; text-align: center; outline: none; }
+    .gate input:focus { border-color: var(--rose); }
+    .gate__msg { min-height: 1.4em; margin: 0; color: var(--rose-deep); }
+
+
+    /* la tête d'affiche */
+    .hero { position: relative; min-height: min(86vh, 760px); display: flex; align-items: flex-end; padding: 120px clamp(16px, 4vw, 48px) 40px; overflow: hidden; }
+    .hero__art { position: absolute; inset: 0; z-index: -1; }
+    .hero__art img { width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+    .hero__art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20,15,40,.92) 0%, rgba(20,15,40,.4) 60%, transparent), linear-gradient(0deg, #1E1838 0%, transparent 40%); }
+    .hero__icon { position: absolute; right: 4vw; top: 50%; translate: 0 -50%; font-size: clamp(140px, 34vw, 420px); line-height: 1; filter: drop-shadow(0 0 60px var(--a)); opacity: .9; animation: float 6s ease-in-out infinite; }
+    @keyframes float { 50% { transform: translateY(-14px); } }
+    @media (max-width: 700px) { .hero__icon { top: 150px; translate: 0 0; right: 50%; margin-right: -24vw; font-size: 48vw; opacity: .45; } }
+    .hero__body { max-width: 560px; }
+    .hero__kicker { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--rose); }
+    .hero__title { margin: 6px 0 0; font-family: var(--hand); font-weight: 400; font-size: clamp(34px, 8vw, 64px); line-height: 1.35; text-shadow: 0 4px 30px rgba(0,0,0,.6); }
+    .hero__meta { margin: 10px 0 0; font-size: 14px; color: var(--ink-soft); }
+    .tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border: 1px solid rgba(255,255,255,.5); border-radius: 4px; font-size: 12px; color: #fff; }
+    .hero__text { margin: 10px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink); text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+    .hero__btns { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+    .count { display: flex; gap: 8px; margin-top: 16px; }
+    .count__cell { min-width: 58px; padding: 8px 4px 6px; text-align: center; border-radius: 8px; background: rgba(255,255,255,.1); }
+    .count__cell b { display: block; font-size: 22px; color: var(--neon); font-variant-numeric: tabular-nums; }
+    .count__cell span { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); }
+
+    /* les rangées */
+    .rows { position: relative; margin-top: -10px; padding-bottom: 20px; }
+    .row { margin-bottom: 26px; }
+    .row__title { margin: 0 0 10px; padding: 0 clamp(16px, 4vw, 48px); font-size: clamp(16px, 4vw, 20px); font-weight: 700; }
+    .row__track { display: flex; gap: 10px; overflow-x: auto; padding: 6px clamp(16px, 4vw, 48px) 10px; scroll-snap-type: x mandatory; scroll-padding-inline: clamp(16px, 4vw, 48px); scrollbar-width: none; }
+    .row__track::-webkit-scrollbar { display: none; }
+    .tile { flex: none; width: clamp(150px, 42vw, 250px); padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; font: inherit; }
+    .tile__art { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; background: #2A1F4A; transition: transform .25s, box-shadow .25s; }
+    .tile:hover .tile__art, .tile:focus-visible .tile__art { transform: scale(1.05); box-shadow: 0 0 0 2px var(--a), 0 10px 30px -10px var(--a); }
+    .tile__art img { width: 100%; height: 100%; object-fit: cover; }
+    .tile__badge { position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 4px; background: var(--rose); color: #1E1838; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+    .tile__badge.is-lock { background: rgba(20,15,40,.8); color: #fff; text-transform: none; }
+    .tile__lock { position: absolute; right: 6px; top: 6px; font-size: 13px; }
+    .tile__title { display: block; margin-top: 7px; font-size: 14px; font-weight: 700; }
+    .tile__sub { display: block; font-size: 12px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .art { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 70% 30%, color-mix(in srgb, var(--a) 55%, transparent), transparent 65%), linear-gradient(140deg, #2A1F4A, #1A1430); }
+    .art span { font-size: 44px; filter: drop-shadow(0 0 14px var(--a)); }
+    .art--big span { font-size: 90px; }
+    /* les illustrations : sujet à droite, gauche sombre pour le texte */
+    .hero__art img.illu { opacity: 1; object-position: right center; }
+    /* téléphone : l'image passe derrière le texte, on l'assombrit davantage pour que le titre ressorte */
+    @media (max-width: 700px) {
+      .hero__art img.illu { object-position: 78% center; opacity: .5; }
+      .hero__art::after { background: linear-gradient(0deg, #1E1838 8%, rgba(30,24,56,.55) 55%, rgba(30,24,56,.35)); }
+    }
+    .ep-img { transform: scale(2); }
+
+    /* la scène vidéo : titre centré en haut (dans le ciel), la scène en dessous */
+    .hero__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+    .hero.is-video { align-items: flex-start; justify-content: center; text-align: center; padding-top: clamp(64px, 8vh, 84px); }
+    /* le titre reste dans le ciel, au-dessus de vous, même quand la caméra se rapproche à la fin */
+    .hero.is-video .hero__title { font-size: clamp(30px, 6vw, 48px); line-height: 1.3; margin-top: 2px; }
+    .hero.is-video .hero__kicker { display: none; }
+    .hero.is-video .hero__meta, .hero.is-video .hero__text { margin-top: 4px; font-size: 13.5px; }
+    .hero.is-video .hero__btns { margin-top: 10px; }
+    @media (max-width: 560px) { .hero.is-video { padding-top: 104px; } }
+    .hero.is-video .hero__body { margin: 0 auto; }
+    .hero.is-video .hero__btns, .hero.is-video .count { justify-content: center; }
+    .hero.is-video .hero__art::after { background: linear-gradient(180deg, rgba(20,15,40,.6), rgba(20,15,40,.15) 45%, transparent 60%), linear-gradient(0deg, #1E1838 0%, transparent 22%); }
+    .hero__body { transition: opacity 1.4s ease, transform 1.4s ease; }
+    .hero__body.is-waiting { opacity: 0; transform: translateY(12px); pointer-events: none; }
+    .ep-num { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--hand); font-size: 42px; color: #fff; text-shadow: 0 0 18px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.8); background: radial-gradient(circle, rgba(20,15,40,.45), transparent 70%); }
+    .tile:has(.tile__lock) img.illu { filter: saturate(.85) brightness(.85); }
+    .poster, .poster svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    /* l'affiche de la tête d'affiche : à droite sur ordinateur, en haut sur téléphone */
+    .hero__art .poster { left: 38%; opacity: .95; -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%); mask-image: linear-gradient(90deg, transparent, #000 30%); }
+    @media (max-width: 700px) { .hero__art .poster { left: 0; bottom: 45%; opacity: .7; -webkit-mask-image: linear-gradient(0deg, transparent, #000 40%); mask-image: linear-gradient(0deg, transparent, #000 40%); } }
+    .tile:has(.tile__lock) .poster { filter: saturate(.8) brightness(.85); }
+    .art .ep { margin-right: 6px; font-family: var(--hand); font-style: normal; font-size: .9em; color: #fff; text-shadow: 0 0 14px var(--a); }
+    /* sur l'accueil : la neige seulement, pas de collines devant les rangées */
+    .winter__hills, .winter__pines, .winter__snowman { display: none; }
+    .tile:has(.is-lock) .art span, .tile:has(.tile__lock) .art span { opacity: .55; }
+
+    /* la fiche */
+    .sheet { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(10,8,22,.72); opacity: 0; transition: opacity .25s; }
+    .sheet.is-on { opacity: 1; }
+    .sheet__card { position: relative; width: 100%; max-width: 520px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 12px; background: #1E1838; box-shadow: 0 30px 80px -20px #000; transform: translateY(20px); transition: transform .3s; }
+    .sheet.is-on .sheet__card { transform: none; }
+    .sheet__art { position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
+    .sheet__art img { width: 100%; height: 100%; object-fit: cover; }
+    .sheet__art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #1E1838, transparent 55%); }
+    .sheet__close { position: absolute; top: 10px; right: 10px; z-index: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #1E1838; color: #fff; font-size: 22px; cursor: pointer; }
+    .sheet__body { padding: 4px 22px 24px; }
+    .sheet__title { margin: 0; font-family: var(--hand); font-weight: 400; font-size: clamp(24px, 6vw, 32px); line-height: 1.5; }
+    .sheet__meta { margin: 6px 0 0; font-size: 14px; color: var(--neon); font-weight: 600; }
+    .sheet__text { margin: 10px 0 18px; color: var(--ink-soft); line-height: 1.55; }
+
+    .foot { padding: 10px 20px 60px; text-align: center; color: var(--ink-soft); }
+    .foot__bm { margin: 4px 0 0; font-family: var(--script); font-size: 30px; color: var(--rose-deep); }
+  </style>
+</Base>

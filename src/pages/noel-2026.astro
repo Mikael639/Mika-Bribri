@@ -1,0 +1,113 @@
+---
+// La carte de Noël : la Nativité, un verset, une lettre. Verrouillée jusqu'au 25 décembre (heure du Mali).
+import Base from "../layouts/Base.astro";
+import Decor from "../components/Decor.astro";
+import { noel } from "../data/noel.js";
+const donnees = JSON.stringify({ ouverture: noel.ouverture });
+---
+<Base titre="Joyeux Noël" description="Une carte pour toi, ma princesse." image="/affiches/noel-1280.webp">
+  <Decor />
+  <span class="theme-nuit" hidden></span>
+  <a class="back" href="/">← Notre coin</a>
+
+  <!-- avant le 25 : le compte à rebours -->
+  <section class="wait" id="wait" hidden>
+    <img class="wait__img" src="/affiches/noel-640.webp" alt="">
+    <p class="kicker">Ta carte de Noël</p>
+    <h1 class="wait__title">Patience, mon cœur…</h1>
+    <p class="wait__sub">Elle s'ouvre le 25 décembre, à minuit chez toi.</p>
+    <div class="count" id="count"></div>
+  </section>
+
+  <!-- la carte -->
+  <main class="card" id="card" hidden>
+    <header class="hero">
+      <img src="/affiches/noel-1280.webp" alt="La Nativité : Marie, Joseph et l'enfant Jésus dans la crèche, sous l'étoile de Bethléem">
+      <div class="hero__txt">
+        <p class="kicker">25 décembre 2026</p>
+        <h1 class="hero__title">{noel.titre}</h1>
+      </div>
+    </header>
+
+    <blockquote class="verse reveal-me">
+      <p>« {noel.verset} »</p>
+      <cite>{noel.ref}</cite>
+    </blockquote>
+
+    <article class="letter">
+      {noel.lettre.map((p) => <p class="reveal-me">{p}</p>)}
+      <p class="letter__sign reveal-me">{noel.signature}</p>
+      <p class="letter__bm reveal-me">M'bi fè kosèbè</p>
+    </article>
+
+    <a class="tree-link reveal-me" href="/avent/">🎄 Revoir notre sapin complet</a>
+  </main>
+
+  <script type="application/json" id="data" set:html={donnees}></script>
+  <script>
+    const D = JSON.parse(document.getElementById("data").textContent);
+    const params = new URLSearchParams(location.search);
+    try { localStorage.setItem("notre-coin-ok", "1"); } catch (e) {} // plus de question : on note juste la visite (pour le bouton retour de la carte des 20 ans)
+
+    const open = new Date(D.ouverture).getTime();
+    const $ = (id) => document.getElementById(id);
+
+    function showCard() {
+      $("wait").hidden = true; $("card").hidden = false;
+      // les paragraphes apparaissent doucement en descendant
+      const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } }), { threshold: .2 }) : null;
+      document.querySelectorAll(".reveal-me").forEach((el) => (io ? io.observe(el) : el.classList.add("is-in")));
+    }
+
+    if (params.has("apercu") || Date.now() >= open) showCard();
+    else {
+      $("wait").hidden = false;
+      const box = $("count"), pad = (n) => String(n).padStart(2, "0");
+      box.innerHTML = ["jours", "heures", "min", "sec"].map((l) => '<div class="count__cell"><b>0</b><span>' + l + "</span></div>").join("");
+      const cells = box.querySelectorAll("b");
+      const tick = () => {
+        const s = Math.floor((open - Date.now()) / 1000);
+        if (s <= 0) { showCard(); clearInterval(t); return; }
+        [Math.floor(s / 86400), pad(Math.floor((s % 86400) / 3600)), pad(Math.floor((s % 3600) / 60)), pad(s % 60)].forEach((v, i) => (cells[i].textContent = v));
+      };
+      const t = setInterval(tick, 1000); tick();
+    }
+  </script>
+
+  <style is:global>
+    .winter__hills, .winter__pines, .winter__snowman { display: none; }
+    .back { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; z-index: 20; padding: 8px 14px; border-radius: 999px; background: rgba(30,24,56,.82); color: #fff; font: 600 13px var(--sans); text-decoration: none; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    .kicker { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+
+    .wait { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 70px 20px 40px; text-align: center; }
+    .wait__img { width: min(86vw, 420px); border-radius: 14px; box-shadow: 0 0 50px -10px rgba(242,196,109,.5); filter: brightness(.7) blur(1.5px); }
+    .wait__title { margin: 8px 0 0; font-family: var(--hand); font-weight: 400; font-size: clamp(28px, 8vw, 40px); line-height: 1.5; }
+    .wait__sub { margin: 0; color: var(--ink-soft); }
+    .count { display: flex; gap: 8px; margin-top: 10px; }
+    .count__cell { min-width: 62px; padding: 9px 4px 7px; border-radius: 10px; background: rgba(255,255,255,.08); }
+    .count__cell b { display: block; font-size: 24px; color: var(--gold); font-variant-numeric: tabular-nums; }
+    .count__cell span { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); }
+
+    .hero { position: relative; height: min(92vh, 820px); display: flex; align-items: flex-end; overflow: hidden; }
+    .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 72% center; animation: slowzoom 18s ease-out both; }
+    @keyframes slowzoom { from { transform: scale(1.08); } to { transform: none; } }
+    .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #1E1838 4%, rgba(30,24,56,.2) 50%, transparent); }
+    .hero__txt { position: relative; z-index: 1; width: 100%; padding: 0 22px 30px; text-align: center; }
+    .hero__title { margin: 6px 0 0; font-family: var(--hand); font-weight: 400; font-size: clamp(30px, 8.5vw, 58px); line-height: 1.45; text-shadow: 0 2px 24px rgba(0,0,0,.8), 0 0 30px rgba(242,196,109,.35); }
+
+    .verse { max-width: 560px; margin: 10px auto 0; padding: 20px 20px 16px; border-radius: 16px; text-align: center; background: rgba(242,196,109,.08); border: 1px solid rgba(242,196,109,.35); }
+    .verse p { margin: 0; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 17px; line-height: 1.65; color: #FFF3D6; }
+    .verse cite { display: block; margin-top: 10px; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+    .card .verse { margin-left: 16px; margin-right: 16px; }
+    @media (min-width: 600px) { .card .verse { margin-left: auto; margin-right: auto; } }
+
+    .letter { max-width: 560px; margin: 26px auto 0; padding: 0 22px; }
+    .letter p { margin: 0 0 16px; font-family: var(--hand); font-size: clamp(16px, 4.4vw, 19px); line-height: 2; word-spacing: .2em; color: var(--ink); }
+    .letter__sign { margin-top: 10px !important; text-align: right; color: var(--rose) !important; }
+    .letter__bm { text-align: right; font-family: var(--script) !important; font-size: 30px !important; color: var(--rose-deep) !important; }
+    .tree-link { display: table; margin: 26px auto 30vh; padding: 12px 22px; border-radius: 999px; background: rgba(61,220,151,.12); border: 1.5px dashed rgba(61,220,151,.6); color: #fff; font-weight: 700; text-decoration: none; }
+
+    .reveal-me { opacity: 0; transform: translateY(14px); transition: opacity .9s ease, transform .9s ease; }
+    .reveal-me.is-in { opacity: 1; transform: none; }
+  </style>
+</Base>

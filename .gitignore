@@ -1,3 +1,13 @@
 # fichiers de test et originaux : pas envoyes
 _*
 *.backup*
+
+# Astro
+node_modules/
+dist/
+.astro/
+.claude/
+
+# originaux des affiches (lourds) : les versions allegees sont dans public/affiches
+affiches-sources/
+references-video/

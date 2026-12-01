@@ -1,0 +1,323 @@
+---
+import Base from "../layouts/Base.astro";
+import Decor from "../components/Decor.astro";
+import Barre from "../components/Barre.astro";
+import { cases, annee } from "../data/avent.js";
+const donnees = JSON.stringify({ cases, annee });
+
+// 23 emplacements sur le sapin (le 24 = l'étoile tout en haut)
+const places = [
+  [140, 98], [166, 114], [124, 124], [186, 128],
+  [150, 146], [112, 168], [188, 164], [94, 196], [138, 190], [176, 202], [212, 196],
+  [150, 222], [108, 238], [192, 236], [78, 268], [128, 260], [170, 266], [222, 264], [58, 292], [104, 292], [150, 290], [196, 294], [242, 292],
+];
+// quel jour va à quel emplacement (mélangé pour que le sapin se remplisse partout)
+const ordre = [12, 6, 17, 2, 9, 20, 14, 4, 22, 11, 7, 18, 1, 15, 23, 5, 10, 19, 3, 13, 21, 8, 16];
+const couleurs = ["#FF7EB6", "#3DDC97", "#F2C46D", "#B8A4F0"];
+// 5 sortes de décorations : boule en crochet, perle, breloque cœur, flocon, nœud
+const deco = ordre.map((jour, i) => ({ jour, x: places[i][0], y: places[i][1], sorte: jour % 5, c: couleurs[jour % 4] }));
+---
+<Base titre="Le calendrier de l'Avent" description="Chaque jour, une décoration pour notre sapin, jusqu'à Noël.">
+  <Decor />
+  <Barre actif="rendez-vous" />
+
+  <main class="avent avec-barre">
+    <header class="head">
+      <p class="head__eyebrow">Décembre {annee}</p>
+      <h1 class="head__title">Notre sapin de l’Avent</h1>
+      <p class="head__sub" id="headSub">Chaque jour, une décoration à accrocher</p>
+      <p class="head__count"><b id="count">0</b> / 24 décorations</p>
+    </header>
+
+    <div class="tree-wrap">
+      <svg class="tree" id="tree" viewBox="0 170 941 1260" role="group" aria-label="Le sapin de l'Avent">
+        <defs>
+          <radialGradient id="glowStar"><stop offset="0" stop-color="#FFF3C4"/><stop offset="1" stop-color="#F2C46D" stop-opacity="0"/></radialGradient>
+        </defs>
+        <!-- le décor : le marché de Noël et le sapin nu -->
+        <image id="fond" href="/avent/fond-9x16.webp" x="0" y="0" width="941" height="1672"/>
+
+        <!-- les 23 décorations -->
+        {deco.map((d) => (
+          <g class="orn" data-jour={d.jour} data-x={d.x} data-y={d.y} style={`--c:${d.c}`} tabindex="0" role="button" aria-label={`Case du ${d.jour} décembre`}>
+            <circle class="orn__hit" r="15"/>
+            <g class="orn__slot"><circle r="10"/><text y="4">{d.jour}</text></g>
+            <g class="orn__deco">
+              <line class="orn__hang" x1="0" y1="-16" x2="0" y2="-9"/>
+              {d.sorte === 0 && <g><circle r="10" class="fill"/><circle r="6.5" class="stitch"/><path class="stitch" d="M-10 0 H10 M0 -10 V10"/></g>}
+              {d.sorte === 1 && <g><circle r="8" class="fill"/><circle cx="-2.6" cy="-2.6" r="2.4" class="shine"/></g>}
+              {d.sorte === 2 && <g><path class="fill" d="M0 9 C0 9 -10 2 -10 -3 C-10 -7 -7 -9 -4.5 -9 C-2.5 -9 -1 -8 0 -6 C1 -8 2.5 -9 4.5 -9 C7 -9 10 -7 10 -3 C10 2 0 9 0 9Z"/><circle cx="-4" cy="-4" r="1.6" class="shine"/></g>}
+              {d.sorte === 3 && <g class="flake"><path d="M0 -10 V10 M-8.7 -5 L8.7 5 M-8.7 5 L8.7 -5 M-2.5 -7.5 L0 -5 L2.5 -7.5 M-2.5 7.5 L0 5 L2.5 7.5"/></g>}
+              {d.sorte === 4 && <g><path class="fill" d="M0 0 L-10 -6 L-10 6 Z M0 0 L10 -6 L10 6 Z"/><circle r="2.6" class="fill"/><path class="fill" d="M-1.5 1 L-5 10 L-2 9 Z M1.5 1 L5 10 L2 9 Z"/></g>}
+            </g>
+          </g>
+        ))}
+
+        <!-- le 24 : l'étoile -->
+        <g class="orn orn--star" data-jour="24" data-x="150" data-y="38" tabindex="0" role="button" aria-label="Case du 24 décembre">
+          <circle class="orn__hit" r="20"/>
+          <circle class="star__glow" r="34" fill="url(#glowStar)"/>
+          <g class="orn__slot"><circle r="12"/><text y="4">24</text></g>
+          <path class="orn__deco star" d="M0 -18 L5.3 -6.3 L17.8 -5.6 L8.2 2.6 L11.2 14.8 L0 8.2 L-11.2 14.8 L-8.2 2.6 L-17.8 -5.6 L-5.3 -6.3 Z"/>
+        </g>
+      </svg>
+    </div>
+
+    <button class="today-btn" id="todayBtn" type="button" hidden></button>
+    <p class="toast" id="toast" aria-live="polite"></p>
+  </main>
+
+  <!-- la surprise du jour -->
+  <div class="reveal" id="reveal" hidden>
+    <div class="reveal__card" role="dialog" aria-modal="true" aria-labelledby="revealDay">
+      <button class="reveal__close" id="revealClose" type="button" aria-label="Fermer">×</button>
+      <p class="reveal__day" id="revealDay"></p>
+      <blockquote class="reveal__verse" id="revealVerse" hidden><p id="revealVerseText"></p><cite id="revealRef"></cite></blockquote>
+      <p class="reveal__text" id="revealText"></p>
+      <img class="reveal__photo" id="revealPhoto" alt="" hidden>
+      <div class="extra extra--vocal" id="exVocal" hidden><p class="extra__tag">🎧 Un message de ma voix</p><audio id="vocal" controls preload="none"></audio></div>
+      <div class="extra extra--defi" id="exDefi" hidden><p class="extra__tag">✨ Petit défi</p><p class="extra__txt" id="defiTxt"></p></div>
+      <div class="extra extra--question" id="exQuestion" hidden>
+        <p class="extra__tag">💬 Une question pour toi</p><p class="extra__txt" id="questionTxt"></p>
+        <a class="extra__btn" id="questionBtn" target="_blank" rel="noopener">Me répondre sur WhatsApp</a>
+      </div>
+      <div class="extra extra--bon" id="exBon" hidden><p class="extra__tag">🎟️ Un bon à utiliser</p><p class="extra__txt" id="bonTxt"></p><p class="bon__note">Fais une capture d’écran, et montre-la-moi quand tu veux l’utiliser.</p></div>
+      <form class="extra extra--jeu" id="exJeu" hidden autocomplete="off">
+        <p class="extra__tag">🎲 Devinette</p><p class="extra__txt" id="jeuTxt"></p>
+        <div class="jeu__row"><input id="jeuInput" type="text" placeholder="Ta réponse" autocapitalize="off" spellcheck="false"><button class="extra__btn" type="submit">Valider</button></div>
+        <p class="jeu__msg" id="jeuMsg" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+
+  <script type="application/json" id="data" set:html={donnees}></script>
+
+  <script>
+    const DATA = JSON.parse(document.getElementById("data").textContent);
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let isIn = false;
+    try { localStorage.setItem("notre-coin-ok", "1"); } catch (e) {} // plus de question : on note juste la visite (pour le bouton retour de la carte des 20 ans)
+
+    // quel jour est-il au Mali ? (?jour=12 pour simuler, ?apercu = tout ouvert)
+    function openDays() {
+      if (params.has("apercu")) return 24;
+      if (params.has("jour")) return Math.max(0, Math.min(24, parseInt(params.get("jour"), 10) || 0));
+      const now = Date.now();
+      if (now < Date.UTC(DATA.annee, 11, 1)) return 0;
+      if (now >= Date.UTC(DATA.annee, 11, 25)) return 24;
+      return new Date(now).getUTCDate();
+    }
+    const today = openDays();
+
+    // les décorations déjà accrochées restent sur le sapin
+    const SEEN = "avent-" + DATA.annee + "-ouvertes";
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(SEEN) || "[]"); } catch (e) {}
+    if (params.has("apercu")) seen = Array.from({ length: 24 }, (_, i) => i + 1);
+    function remember(j) {
+      if (seen.includes(j)) return;
+      seen.push(j);
+      try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch (e) {}
+    }
+
+    const orns = [...document.querySelectorAll(".orn")];
+
+    // où se trouve le sapin dans chaque image : pointe (cx, ay), étirement des places (kx, ky), taille des décorations (k)
+    const FORMES = {
+      portrait: { src: "/avent/fond-9x16.webp", w: 941, h: 1672, vue: "0 170 941 1260", cx: 470, ay: 318, kx: 3.35, ky: 3.25, k: 3.3 },
+      paysage: { src: "/avent/fond-16x9.webp", w: 1672, h: 941, vue: "0 25 1672 880", cx: 835, ay: 88, kx: 3.0, ky: 2.55, k: 2.35 },
+    };
+    const large = matchMedia("(min-width: 760px)");
+    function placer() {
+      const F = large.matches ? FORMES.paysage : FORMES.portrait;
+      $("tree").setAttribute("viewBox", F.vue);
+      // écran très large et bas : on montre tout le décor (rien de coupé), sinon on remplit la page
+      const boite = $("tree").parentElement.getBoundingClientRect();
+      const trop = large.matches && boite.width / Math.max(1, boite.height) > 1.95;
+      $("tree").setAttribute("preserveAspectRatio", large.matches && !trop ? "xMidYMin slice" : "xMidYMid meet");
+      $("tree").classList.toggle("is-entier", trop);
+      const img = $("fond"); img.setAttribute("href", F.src); img.setAttribute("width", F.w); img.setAttribute("height", F.h);
+      orns.forEach((g) => g.setAttribute("transform", "translate(" + (F.cx + (g.dataset.x - 150) * F.kx) + " " + (F.ay + (g.dataset.y - 38) * F.ky) + ") scale(" + F.k + ")"));
+    }
+    large.addEventListener("change", placer);
+    addEventListener("resize", placer);
+    placer();
+    function refresh() {
+      let n = 0;
+      orns.forEach((g) => {
+        const j = +g.dataset.jour;
+        g.classList.toggle("is-ready", j <= today);
+        g.classList.toggle("is-today", j <= today && !seen.includes(j));
+        const open = j <= today && seen.includes(j);
+        g.classList.toggle("is-open", open);
+        if (open) n++;
+      });
+      $("count").textContent = n;
+      document.body.classList.toggle("is-complete", n === 24);
+      const next = Array.from({ length: today }, (_, i) => i + 1).find((j) => !seen.includes(j));
+      const b = $("todayBtn");
+      if (next) { b.hidden = false; b.textContent = next === today ? "Accrocher la décoration du jour" : "Accrocher la décoration du " + next; b.dataset.jour = next; }
+      else b.hidden = true;
+    }
+
+    if (today === 0) $("headSub").textContent = "La première décoration arrive le 1er décembre, à minuit chez toi";
+    else if (today < 24) $("headSub").textContent = "Touche la décoration qui brille pour l’accrocher";
+    else $("headSub").textContent = "Le sapin est complet. Joyeux Noël, mon cœur";
+    refresh();
+
+    let toastTimer = 0;
+    function toast(msg) {
+      const t = $("toast"); t.textContent = msg; t.classList.add("is-on");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("is-on"), 2600);
+    }
+
+    function tap(j) {
+      const g = orns.find((o) => +o.dataset.jour === j);
+      if (j > today) {
+        g.classList.remove("is-shake"); void g.getBBox(); g.classList.add("is-shake");
+        toast(j - today === 1 ? "Patience… celle-ci arrive demain." : "Patience… celle-ci arrive le " + j + " décembre.");
+        return;
+      }
+      const first = !seen.includes(j);
+      remember(j);
+      refresh();
+      if (first) g.classList.add("is-new");
+      setTimeout(() => show(j), first && !reduce ? 900 : 0);
+    }
+    orns.forEach((g) => {
+      g.addEventListener("click", () => tap(+g.dataset.jour));
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(+g.dataset.jour); } });
+    });
+    $("todayBtn").addEventListener("click", () => tap(+$("todayBtn").dataset.jour));
+
+    function section(id, on) { $(id).hidden = !on; }
+    function show(j) {
+      const c = DATA.cases.find((x) => x.jour === j) || { texte: "" };
+      $("revealDay").textContent = j === 1 ? "1er décembre" : j + " décembre";
+      $("revealText").textContent = c.texte;
+      if (c.verset) { $("revealVerseText").textContent = "« " + c.verset + " »"; $("revealRef").textContent = c.ref || ""; }
+      section("revealVerse", !!c.verset);
+      const img = $("revealPhoto");
+      if (c.photo) { img.src = c.photo; img.hidden = false; } else { img.hidden = true; img.removeAttribute("src"); }
+      section("exVocal", !!c.vocal); if (c.vocal) $("vocal").src = c.vocal;
+      section("exDefi", !!c.defi); $("defiTxt").textContent = c.defi || "";
+      section("exQuestion", !!c.question);
+      if (c.question) { $("questionTxt").textContent = c.question; $("questionBtn").href = "https://wa.me/?text=" + encodeURIComponent("Case du " + j + " décembre — " + c.question + "\n\nMa réponse : "); }
+      section("exBon", !!c.bon); $("bonTxt").textContent = c.bon || "";
+      section("exJeu", !!c.jeu);
+      if (c.jeu) { $("jeuTxt").textContent = c.jeu.question; $("jeuInput").value = ""; $("jeuMsg").textContent = ""; $("exJeu").dataset.jour = j; }
+      $("reveal").hidden = false;
+      requestAnimationFrame(() => $("reveal").classList.add("is-on"));
+      $("revealClose").focus();
+    }
+    const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+    $("exJeu").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const c = DATA.cases.find((x) => x.jour === +$("exJeu").dataset.jour);
+      const a = norm($("jeuInput").value);
+      const ok = a && c.jeu.reponses.some((r) => a.includes(norm(r)));
+      $("jeuMsg").textContent = ok ? c.jeu.bravo : a ? "Presque… essaie encore." : "Écris ta réponse.";
+      $("jeuMsg").classList.toggle("is-ok", !!ok);
+    });
+    function hide() {
+      $("reveal").classList.remove("is-on");
+      try { $("vocal").pause(); } catch (e) {}
+      setTimeout(() => { $("reveal").hidden = true; }, reduce ? 0 : 300);
+    }
+    $("revealClose").addEventListener("click", hide);
+    $("reveal").addEventListener("click", (e) => { if (e.target === $("reveal")) hide(); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("reveal").hidden) hide(); });
+  </script>
+
+  <style is:global>
+    .avent { max-width: 620px; margin: 0 auto; padding: 24px 16px 40vh; }
+    .head { text-align: center; }
+    .head__eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+    .head__title { margin: 6px 0 0; font-family: var(--hand); font-weight: 400; font-size: clamp(28px, 8.4vw, 42px); line-height: 1.5; text-shadow: 0 0 26px rgba(61,220,151,.4); }
+    .head__sub { margin: 8px 0 0; color: var(--ink-soft); }
+    .head__count { display: inline-block; margin: 14px 0 0; padding: 5px 14px; border-radius: 999px; background: rgba(30,24,56,.7); border: 1px solid var(--line); font-size: 13px; color: var(--ink-soft); }
+    .head__count b { color: var(--neon); font-size: 16px; }
+
+    .tree-wrap { position: relative; z-index: 1; margin: 18px -16px 0; }
+    .tree { display: block; width: 100%; height: auto; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 93%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 93%, transparent); }
+    /* ordinateur : tout tient sur un seul écran, sans défiler. Le décor remplit la page, le titre se pose dans le ciel à gauche. */
+    @media (min-width: 760px) {
+      .avent { position: relative; max-width: none !important; height: 100vh; min-height: 560px; overflow: hidden; margin: 0; padding: 64px 0 0 !important; }
+      .tree-wrap { position: absolute; inset: 64px 0 0 0; width: auto; margin: 0; }
+      .tree { height: 100%; -webkit-mask-image: linear-gradient(transparent, #000 5%); mask-image: linear-gradient(transparent, #000 5%); }
+      .head { position: absolute; z-index: 2; left: 2.5vw; top: 84px; width: min(30vw, 440px); text-align: left; }
+      .head__title { font-size: clamp(24px, 2.9vw, 44px) !important; }
+      .head__sub { font-size: 14px; }
+      /* quand tout le décor est montré, ses bords gauche et droit se fondent dans la page */
+      .tree.is-entier { width: auto; max-width: 100%; aspect-ratio: 1672 / 880; margin: 0 auto; -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
+      .today-btn { position: absolute; z-index: 2; left: 2.5vw; bottom: 28px; margin: 0; }
+    }
+    /* le nouveau décor remplace les collines et le bonhomme dessinés */
+    .winter__hills, .winter__pines, .winter__snowman { display: none; }
+
+    .orn { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+    .orn__hit { fill: transparent; }
+    .orn__slot circle { fill: rgba(20,45,32,.55); stroke: rgba(255,243,214,.75); stroke-width: 1.2; stroke-dasharray: 2.5 2.5; }
+    .orn__slot text { font: 700 9px var(--sans); fill: #FFF8EC; text-anchor: middle; }
+    .orn--star .orn__slot text { font-size: 10px; }
+    .orn__deco { display: none; }
+    .orn.is-open .orn__slot { display: none; }
+    .orn.is-open .orn__deco { display: inline; }
+    .orn.is-new .orn__deco { animation: pop .8s cubic-bezier(.3,1.6,.5,1) both; transform-box: fill-box; transform-origin: 50% 0; }
+    @keyframes pop { 0% { transform: translateY(-30px) scale(.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+    .orn.is-today .orn__slot circle { fill: rgba(255,126,182,.25); stroke: var(--rose); stroke-dasharray: none; stroke-width: 2; }
+    .orn.is-today .orn__slot text { fill: #fff; }
+    .orn.is-today .orn__slot { animation: call 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 6px var(--rose)); }
+    @keyframes call { 50% { transform: scale(1.18); } }
+    .orn:focus-visible .orn__hit { stroke: #fff; stroke-width: 1.5; }
+    .orn.is-shake { animation: wiggle .45s ease; transform-box: fill-box; }
+    @keyframes wiggle { 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
+
+    .orn__hang { stroke: var(--gold); stroke-width: 1; }
+    .orn .fill { fill: var(--c); filter: drop-shadow(0 0 4px var(--c)); }
+    .orn .stitch { fill: none; stroke: rgba(255,255,255,.75); stroke-width: 1.1; stroke-dasharray: 1.6 1.6; }
+    .orn .shine { fill: rgba(255,255,255,.8); }
+    .orn .flake path { fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--c)); }
+
+    .star { fill: var(--gold); stroke: #FFE9A8; stroke-width: 1; filter: drop-shadow(0 0 8px var(--gold)); }
+    .star__glow { opacity: 0; }
+    .orn--star.is-open .star__glow { opacity: 1; animation: shine 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    @keyframes shine { 50% { transform: scale(1.25); opacity: .6; } }
+
+    .today-btn { display: block; margin: 18px auto 0; min-height: 50px; padding: 0 26px; border: 0; border-radius: 999px; background: var(--rose); color: #1E1838; font: 700 15px var(--sans); cursor: pointer; box-shadow: 0 0 24px -6px rgba(255,126,182,.8); }
+
+    .toast { position: fixed; left: 50%; bottom: 26px; z-index: 5; margin: 0; padding: 12px 18px; max-width: calc(100% - 32px); border-radius: 999px; background: #2A1F4A; border: 1px solid var(--line); color: #fff; font-size: 14px; text-align: center; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; }
+    .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+    .reveal { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 18px; background: rgba(14,10,30,.7); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); opacity: 0; transition: opacity .3s; }
+    .reveal.is-on { opacity: 1; }
+    .reveal__card { position: relative; width: 100%; max-width: 420px; max-height: calc(100vh - 36px); overflow-y: auto; padding: 28px 22px 24px; text-align: center; border-radius: 22px;
+      background: #241B44; border: 2px dashed rgba(61,220,151,.5); box-shadow: 0 0 40px -10px rgba(255,126,182,.5); transform: scale(.92); transition: transform .35s cubic-bezier(.3,1.4,.5,1); }
+    .reveal.is-on .reveal__card { transform: none; }
+    .reveal__close { position: absolute; top: 6px; right: 12px; border: 0; background: none; font-size: 30px; line-height: 1; color: var(--ink-faint); cursor: pointer; }
+    .reveal__day { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+    .reveal__verse { margin: 16px 0 0; padding: 16px 16px 14px; border-radius: 14px; background: rgba(242,196,109,.1); border: 1px solid rgba(242,196,109,.35); }
+    .reveal__verse p { margin: 0; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 16px; line-height: 1.6; color: #FFF3D6; }
+    .reveal__verse cite { display: block; margin-top: 8px; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+    .reveal__text { margin: 16px 0 0; font-family: var(--hand); font-size: clamp(17px, 4.8vw, 20px); line-height: 1.9; word-spacing: .25em; color: var(--ink); }
+    .reveal__photo { display: block; width: 100%; max-height: 50vh; margin: 16px 0 0; object-fit: cover; border-radius: 14px; }
+
+    .extra { margin: 16px 0 0; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.06); border: 1.5px dashed var(--line); text-align: left; }
+    .extra__tag { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--neon); }
+    .extra__txt { margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: var(--ink); }
+    .extra audio { width: 100%; margin-top: 8px; }
+    .extra__btn { display: inline-flex; align-items: center; justify-content: center; margin-top: 10px; min-height: 42px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--neon); color: #10231B; font: 700 14px var(--sans); text-decoration: none; cursor: pointer; }
+    .extra--bon { border: 2px dashed var(--gold); background: rgba(242,196,109,.08); }
+    .extra--bon .extra__tag { color: var(--gold); }
+    .bon__note { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-faint); }
+    .extra--jeu .extra__tag, .extra--question .extra__tag { color: var(--rose); }
+    .jeu__row { display: flex; gap: 8px; align-items: center; }
+    .jeu__row input { flex: 1; min-width: 0; min-height: 42px; margin-top: 10px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.08); color: var(--ink); font: inherit; outline: none; }
+    .jeu__row input:focus { border-color: var(--rose); }
+    .jeu__msg { min-height: 1.4em; margin: 8px 0 0; font-size: 14px; color: var(--rose-deep); }
+    .jeu__msg.is-ok { color: var(--neon); font-weight: 700; }
+  </style>
+</Base>

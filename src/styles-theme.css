@@ -1,0 +1,73 @@
+/* ================================================================
+   THÈME « PRUNE DU SOIR » : le ciel pastel de la vidéo (menthe, rose) en haut,
+   qui descend vers un prune de soirée, avec l'or pour faire le lien.
+   Comme une journée qui se termine : les affiches de nuit s'y fondent.
+   La carte de Noël (.theme-nuit) garde sa propre nuit.
+   ================================================================ */
+html:not(:has(.theme-nuit)) {
+  --ground: #3A1D40; --paper: rgba(255, 255, 255, .08); --ink: #FFF3EC; --ink-soft: #EBD8E6; --ink-faint: #C9AFC8;
+  --line: rgba(255, 255, 255, .16); --rose: #FF8FBE; --rose-deep: #FFB1D0; --neon: #7FE0B4; --gold: #F2C46D;
+  --soir: linear-gradient(180deg, #4A2547 0%, #3A1D40 45%, #2C1638 100%);
+  --matin: #B4E4D4, #C8E6DA 90px, #F6CBD2 200px;
+}
+html:not(:has(.theme-nuit)) body { background: #2C1638; }
+html:not(:has(.theme-nuit)) .decor { background: var(--soir); }
+html:not(:has(.theme-nuit)) :is(.decor__glow, .winter__hills, .winter__pines, .winter__snowman) { display: none; }
+
+/* la barre du haut : claire, comme le ciel */
+html:not(:has(.theme-nuit)) :is(.bar, .bar.is-solid) { background: rgba(255, 245, 242, .96); box-shadow: 0 6px 18px -12px rgba(20, 5, 30, .7); }
+html:not(:has(.theme-nuit)) .bar__logo { color: #1D6B4D; text-shadow: none; }
+html:not(:has(.theme-nuit)) .bar__nav a { color: #6A5072; }
+html:not(:has(.theme-nuit)) .bar__nav :is(a:hover, a.is-active) { color: #33162F; }
+
+/* ---------- accueil ---------- */
+html:not(:has(.theme-nuit)) .hero.is-video .hero__art::after { background: linear-gradient(180deg, rgba(255,246,246,.82) 0%, rgba(255,246,246,.35) 30%, transparent 45%), linear-gradient(0deg, #4A2547 0%, rgba(74,37,71,.6) 12%, transparent 32%); }
+html:not(:has(.theme-nuit)) .hero.is-video .hero__title { color: #1D5A43; text-shadow: 0 0 16px #fff, 0 0 6px #fff; }
+html:not(:has(.theme-nuit)) .hero.is-video :is(.hero__meta, .hero__text) { color: #33162F; font-weight: 600; text-shadow: 0 0 10px #fff, 0 0 4px #fff; }
+html:not(:has(.theme-nuit)) .hero.is-video .tag { color: #33162F; border-color: rgba(51,22,47,.5); background: rgba(255,255,255,.6); }
+html:not(:has(.theme-nuit)) .hero.is-video .btn--play { background: #F2C46D; color: #33162F; }
+html:not(:has(.theme-nuit)) .hero.is-video .btn--info { background: rgba(255,255,255,.88); color: #33162F; }
+html:not(:has(.theme-nuit)) .hero:not(.is-video) .hero__art::after { background: linear-gradient(90deg, rgba(40,18,48,.92), rgba(40,18,48,.4) 60%, transparent), linear-gradient(0deg, #4A2547 0%, transparent 30%); }
+html:not(:has(.theme-nuit)) .rows { background: linear-gradient(180deg, #4A2547, rgba(58,29,64,.6) 40%, transparent); }
+html:not(:has(.theme-nuit)) .tile__art { background: #4A2547; box-shadow: 0 0 0 1px rgba(242,196,109,.55), 0 10px 20px -12px #000; }
+html:not(:has(.theme-nuit)) .sheet { background: rgba(24, 8, 30, .75); }
+html:not(:has(.theme-nuit)) .sheet__card { background: #3A1D40; box-shadow: 0 0 0 1px rgba(242,196,109,.5), 0 30px 70px -20px #000; }
+html:not(:has(.theme-nuit)) .sheet__art::after { background: linear-gradient(0deg, #3A1D40, transparent 50%); }
+html:not(:has(.theme-nuit)) .sheet__close { background: #2C1638; }
+html:not(:has(.theme-nuit)) .sheet .btn--play { background: #F2C46D; color: #33162F; }
+
+/* ---------- notre histoire et rendez-vous ---------- */
+html:not(:has(.theme-nuit)) :is(.step__card, .moment__link, .news, .teaser) { background: rgba(255, 255, 255, .09) !important; box-shadow: 0 14px 26px -20px #000; }
+html:not(:has(.theme-nuit)) .step__dot { background: #3A1D40; }
+html:not(:has(.theme-nuit)) .banner::after { background: linear-gradient(0deg, #4A2547 3%, rgba(40,18,48,.3) 55%, rgba(30,12,40,.35)); }
+html:not(:has(.theme-nuit)) .banner :is(.page-title, .page-lead) { color: #FFF3EC; text-shadow: 0 2px 16px rgba(30, 10, 40, 1); }
+/* la page des rendez-vous commence dans le ciel clair */
+html:not(:has(.theme-nuit)) .moments { position: relative; }
+html:not(:has(.theme-nuit)) body:has(#moments) .decor { background: linear-gradient(180deg, var(--matin), #4A2547 360px, #2C1638 100%); }
+html:not(:has(.theme-nuit)) body:has(#moments) .page-title { color: #1D5A43; text-shadow: 0 0 18px #fff; }
+html:not(:has(.theme-nuit)) body:has(#moments) .page-lead { color: #33162F; font-weight: 600; text-shadow: 0 0 10px #fff; }
+html:not(:has(.theme-nuit)) .moment__link { background: rgba(58, 29, 64, .9) !important; }
+html:not(:has(.theme-nuit)) .moment.is-open .moment__status { color: #2C1638; }
+
+/* ---------- l'Avent ---------- */
+html:not(:has(.theme-nuit)) .avent { background: linear-gradient(180deg, var(--matin), #FBE3E0 70%, rgba(74, 37, 71, 0) 96%); }
+@media (min-width: 760px) { html:not(:has(.theme-nuit)) .avent { background: linear-gradient(180deg, #B4E4D4 0%, #F8CDD3 45%, #F3E7EF 100%); } }
+html:not(:has(.theme-nuit)) .avent .head { --ink: #33162F; --ink-soft: #4C2E56; }
+html:not(:has(.theme-nuit)) .head__title { color: #1D5A43; text-shadow: 0 0 18px rgba(255,255,255,.9); }
+html:not(:has(.theme-nuit)) .head__eyebrow { color: #A02F66; }
+html:not(:has(.theme-nuit)) .head__count { background: rgba(255,255,255,.8); border-color: rgba(29,90,67,.25); }
+html:not(:has(.theme-nuit)) .head__count b { color: #1D6B4D; }
+html:not(:has(.theme-nuit)) .today-btn { background: #F2C46D; color: #33162F; box-shadow: 0 10px 24px -8px rgba(60, 20, 50, .7); }
+html:not(:has(.theme-nuit)) .reveal { background: rgba(24, 8, 30, .75); }
+html:not(:has(.theme-nuit)) .reveal__card { background: #3A1D40; border-color: rgba(242,196,109,.6); box-shadow: 0 30px 70px -20px #000; }
+
+/* l'étoile du sapin reste dorée */
+html .tree .star { fill: #F8CF6A; stroke: #FFF2C4; }
+
+/* ================================================================
+   Écriture à la plume : les lettres descendent bas (p, j, g, y) et montent haut.
+   On laisse de l'air entre les lignes pour qu'elles ne se touchent jamais.
+   ================================================================ */
+html :is(.hero__title, .head__title, .page-title, .sheet__title, .section-title, .wait__title, .gate__q) { line-height: 1.85 !important; padding-bottom: .08em; }
+html :is(.reveal__text, .letter p) { line-height: 2.25 !important; }
+html .hero.is-video .hero__title { line-height: 1.7 !important; margin-bottom: 2px; }

@@ -1,0 +1,33 @@
+---
+// La barre d'onglets en haut de chaque page de notre coin.
+const { actif = "accueil" } = Astro.props;
+const onglets = [
+  { id: "accueil", href: "/", label: "Accueil" },
+  { id: "histoire", href: "/histoire/", label: "Notre histoire" },
+  { id: "rendez-vous", href: "/rendez-vous/", label: "Rendez-vous" },
+];
+---
+<nav class="tabs" aria-label="Notre coin">
+  <a class="tabs__brand" href="/">Mika <span aria-hidden="true">🦋</span> Bribri</a>
+  <ul class="tabs__list">
+    {onglets.map((o) => (
+      <li><a class:list={["tabs__link", { "is-active": o.id === actif }]} href={o.href} aria-current={o.id === actif ? "page" : undefined}>{o.label}</a></li>
+    ))}
+  </ul>
+</nav>
+
+<style is:global>
+  .tabs { position: sticky; top: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 12px 12px 10px; background: rgba(30, 24, 56, 0.72); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+  .tabs__brand { font-family: var(--hand); font-size: 17px; line-height: 1.6; color: #FBEFFA; text-decoration: none; }
+  .tabs__list { display: flex; gap: 4px; margin: 0; padding: 4px; list-style: none; border-radius: 999px; background: rgba(255, 255, 255, 0.07); }
+  .tabs__link { display: block; padding: 7px 13px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #D9CFEA; text-decoration: none; white-space: nowrap; transition: background 0.2s, color 0.2s; }
+  .tabs__link:hover { color: #fff; }
+  .tabs__link.is-active { background: #FF7EB6; color: #1E1838; }
+  @media (min-width: 760px) {
+    .tabs { flex-direction: row; justify-content: space-between; padding: 12px 28px; }
+    .tabs__brand { font-size: 19px; }
+    .tabs__link { padding: 8px 18px; font-size: 14px; }
+  }
+</style>

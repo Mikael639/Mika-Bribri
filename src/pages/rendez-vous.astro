@@ -1,0 +1,58 @@
+---
+import Base from "../layouts/Base.astro";
+import Decor from "../components/Decor.astro";
+import Barre from "../components/Barre.astro";
+import { occasions } from "../data/occasions.js";
+---
+<Base titre="Nos rendez-vous" description="Toutes nos surprises, passées et à venir.">
+  <Decor />
+  <Barre actif="rendez-vous" />
+  <main class="page avec-barre">
+    <h1 class="page-title">Nos rendez-vous</h1>
+    <p class="page-lead">Toutes nos surprises, passées et à venir.</p>
+    <ul class="moments" id="moments"></ul>
+  </main>
+  <script type="application/json" id="data" set:html={JSON.stringify(occasions)}></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    try { localStorage.setItem("notre-coin-ok", "1"); } catch (e) {} // plus de question : on note juste la visite (pour le bouton retour de la carte des 20 ans)
+    const NOW = params.get("le") ? new Date(params.get("le") + "T12:00:00Z").getTime() : Date.now();
+    const lock = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
+    const ul = document.getElementById("moments");
+    JSON.parse(document.getElementById("data").textContent).forEach((o, i) => {
+      const t = new Date(o.date).getTime();
+      const open = t <= NOW && o.pret;
+      let status;
+      if (open) status = (o.fin ? NOW < new Date(o.fin).getTime() : NOW < t + 86400000 * 3) ? "En cours" : "À revivre";
+      else if (t <= NOW) status = "Bientôt";
+      else { const d = Math.ceil((t - NOW) / 86400000); status = d <= 1 ? "Demain" : "Dans " + d + " jours"; }
+      const inner = '<span class="moment__icon" aria-hidden="true">' + o.icone + '</span><span class="moment__text"><span class="moment__title">' + o.titre +
+        '</span><span class="moment__sub">' + o.sousTitre + '</span></span><span class="moment__status">' + (open ? "" : lock) + status + "</span>";
+      const li = document.createElement("li");
+      li.className = "moment" + (open ? " is-open" : " is-locked");
+      li.style.setProperty("--accent", o.accent);
+      li.style.animationDelay = (0.07 * i).toFixed(2) + "s";
+      li.innerHTML = open ? '<a class="moment__link" href="' + o.href + '">' + inner + "</a>" : '<div class="moment__link">' + inner + "</div>";
+      ul.appendChild(li);
+    });
+  </script>
+  <style is:global>
+    .page { max-width: 760px; margin: 0 auto; padding: 30px 18px 46vh; }
+    .page-title { margin: 0; text-align: center; font-family: var(--hand); font-weight: 400; font-size: clamp(30px, 9vw, 44px); line-height: 1.5; text-shadow: 0 0 26px rgba(255,126,182,.45); }
+    .page-lead { margin: 6px 0 30px; text-align: center; color: var(--ink-soft); }
+    .moments { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+    @media (min-width: 760px) { .moments { grid-template-columns: 1fr 1fr; } .moment__link { height: 100%; } }
+    .moment { --accent: var(--rose); animation: rise .7s ease both; }
+    .moment__link { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; color: inherit; text-decoration: none;
+      background: rgba(255,255,255,.06); border: 2px dashed var(--line); border-left-color: var(--accent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform .2s, box-shadow .2s; }
+    a.moment__link:hover { transform: translateY(-2px); box-shadow: 0 0 22px -8px var(--accent); }
+    .moment__icon { flex: none; width: 46px; height: 46px; display: grid; place-items: center; font-size: 26px; border-radius: 50%; background: rgba(255,255,255,.08); }
+    .moment__text { flex: 1; min-width: 0; }
+    .moment__title { display: block; font-weight: 600; }
+    .moment__sub { display: block; font-size: 13px; color: var(--ink-faint); line-height: 1.4; }
+    .moment__status { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+    .moment__status svg { width: 13px; height: 13px; fill: currentColor; }
+    .moment.is-open .moment__status { padding: 6px 12px; border-radius: 999px; background: var(--accent); color: #1E1838; }
+    @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  </style>
+</Base>
